@@ -1,0 +1,1 @@
+#Hech narsa yozgim kemadi
