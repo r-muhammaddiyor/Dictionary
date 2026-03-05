@@ -3,11 +3,15 @@ import { Button } from './ui/button';
 import { ButtonGroup } from './ui/button-group';
 import { Field, FieldLabel } from './ui/field';
 import { Input } from './ui/input';
+import { AudioLinesIcon } from './ui/audio-lines';
+import { Loader } from 'lucide-react';
 
 function Section({ font, setFont }) {
   const [state, setState] = useState('');
   const [data, setData] = useState([]);
   const [error, setError] = useState(false);
+  const [audioPlay, setAudioPlay] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const fontClasses = {
     sans: 'font-sans',
@@ -19,8 +23,14 @@ function Section({ font, setFont }) {
   };
 
   const handleSearch = (word) => {
+    if (word.trim() === '') {
+      setError(true);
+      return;
+    }
+
+    setLoading(true)
     const encodeWord = encodeURIComponent(word);
-    fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word}`)
+    fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeWord}`)
       .then((res) => res.json())
       .then((res) => {
         if (res.title) {
@@ -31,11 +41,12 @@ function Section({ font, setFont }) {
 
           setError(false);
         }
-        console.log(res);
       })
       .catch((err) => {
         setError(true);
-      });
+      }).finally(()=>{
+        setLoading(false)
+      })
   };
 
   function handleDown(evt) {
@@ -54,11 +65,22 @@ function Section({ font, setFont }) {
               id="input-button-group"
               onKeyDown={handleDown}
               value={state}
-              required
-              onChange={(e) => setState(e.target.value)}
+              onChange={(e) => {
+                setState(e.target.value);
+                if (e.target.value.trim() !== '') setError(false);
+              }}
               placeholder="Type to search..."
+              className={`border ${
+                error && state.trim() === '' ? 'border-red-500' : 'border-gray-300'
+              } rounded-md p-2 w-full`}
             />
-            <Button variant="outline">
+
+            <Button
+              variant="outline"
+              className={`border ${
+                error && state.trim() === '' ? 'border-red-500' : 'border-gray-300'
+              }`}
+            >
               <label htmlFor="input-button-group">
                 <svg
                   width="15"
@@ -78,6 +100,9 @@ function Section({ font, setFont }) {
             </Button>
           </ButtonGroup>
         </Field>
+        {error && state.trim() === '' && (
+          <p className="text-red-500 mt-1 text-sm">Whoops, can’t be empty…</p>
+        )}
 
         {data[0] && (
           <div>
@@ -94,31 +119,42 @@ function Section({ font, setFont }) {
               </div>
 
               <button
-                className="w-12 h-12 bg-[#A445ED] flex items-center justify-center rounded-[50%] "
+                className="w-12 h-12 md:w-[80px] md:h-[80px] bg-[#A445ED] cursor-pointer flex items-center justify-center rounded-[50%] "
                 onClick={() => {
                   const audioUrl = data[0]?.phonetics?.find((p) => p.audio)?.audio;
                   if (audioUrl) {
                     const audio = new Audio(audioUrl);
+                    audio.onended = () => {
+                      setAudioPlay(false);
+                    };
+
+                    console.log(audioPlay);
+                    setAudioPlay(true);
                     audio.play();
+                    console.log(audioPlay);
                   } else {
                     console.log('Audio topilmadi');
                   }
                 }}
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 15 15"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M3.24182 2.32181C3.3919 2.23132 3.5784 2.22601 3.73338 2.30781L12.7334 7.05781C12.8974 7.14436 13 7.31457 13 7.5C13 7.68543 12.8974 7.85564 12.7334 7.94219L3.73338 12.6922C3.5784 12.774 3.3919 12.7687 3.24182 12.6782C3.09175 12.5877 3 12.4252 3 12.25V2.75C3 2.57476 3.09175 2.4123 3.24182 2.32181ZM4 3.57925V11.4207L11.4288 7.5L4 3.57925Z"
-                    fill="currentColor"
-                    fill-rule="evenodd"
-                    clip-rule="evenodd"
-                  ></path>
-                </svg>
+                {audioPlay ? (
+                  <AudioLinesIcon />
+                ) : (
+                  <svg
+                    width="35"
+                    height="35"
+                    viewBox="0 0 15 15"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M3.24182 2.32181C3.3919 2.23132 3.5784 2.22601 3.73338 2.30781L12.7334 7.05781C12.8974 7.14436 13 7.31457 13 7.5C13 7.68543 12.8974 7.85564 12.7334 7.94219L3.73338 12.6922C3.5784 12.774 3.3919 12.7687 3.24182 12.6782C3.09175 12.5877 3 12.4252 3 12.25V2.75C3 2.57476 3.09175 2.4123 3.24182 2.32181ZM4 3.57925V11.4207L11.4288 7.5L4 3.57925Z"
+                      fill="currentColor"
+                      fill-rule="evenodd"
+                      clip-rule="evenodd"
+                    ></path>
+                  </svg>
+                )}
               </button>
             </div>
 
@@ -193,14 +229,18 @@ function Section({ font, setFont }) {
 
             <div className="md:flex flex-col">
               <h3 className={`text-[14px] ${fontClasses[font]} mb-2`}>Source</h3>
-              <a href={data[0].sourceUrls} target='_blank'>{data[0].sourceUrls}</a>
-            </div>  
+              <a href={data[0].sourceUrls} target="_blank">
+                https://en.wiktionary.org/wiki/{data[0].word}
+              </a>
+            </div>
           </div>
         )}
 
+        {loading && <Loader className="animate-spin fixed top-3/6 left-3/6 " />}
+
         {error && (
           <div className="pt-[100px] text-center">
-            <div className="inline-block w-[64px] h-[64px] mb-[44px]">😕</div>
+            <div className="inline-block text-[222px] mb-[44px] ">😕</div>
             <h2 className={`text-[20px] ${fontClasses[font]} mb-6 font-bold`}>
               No Definitions Found
             </h2>
